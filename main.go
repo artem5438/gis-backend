@@ -57,6 +57,8 @@ func main() {
 	router.Get("/api/analytics", parcels.Analytics)
 	router.Post("/api/parcels/at-point", parcels.AtPoint)
 	router.Post("/api/parcels/stored", parcels.StoredAtPoint)
+	router.Get("/api/parcels/address", parcels.AddressSearch)
+	router.Get("/api/parcels/outline", parcels.Outline)
 	router.Get("/api/parcels/{id}/quarter", parcels.Quarter)
 	router.Get("/api/reports/draft", parcels.ReportDraft)
 	router.Post("/api/reports", parcels.ReportSave)

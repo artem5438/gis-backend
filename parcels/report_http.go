@@ -28,6 +28,10 @@ type reportSaveRequest struct {
 	Quarter    bool              `json:"quarter"`
 	Charts     bool              `json:"charts"`
 	ChartKinds map[string]string `json:"chart_kinds"`
+	Order      []string          `json:"order"`
+	Title      string            `json:"title"`
+	Note       string            `json:"note"`
+	ShowNote   bool              `json:"show_note"`
 }
 
 func ReportDraft(w http.ResponseWriter, r *http.Request) {
@@ -62,7 +66,10 @@ func ReportSave(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "нужен формат pdf или docx")
 		return
 	}
-	choices := reportChoices{Score: body.Score, Quarter: body.Quarter, Charts: body.Charts && body.Quarter}
+	choices := reportChoices{
+		Score: body.Score, Quarter: body.Quarter, Charts: body.Charts && body.Quarter,
+		Order: body.Order, Title: body.Title, Note: body.Note, ShowNote: body.ShowNote,
+	}
 	if body.ID != 0 {
 		saved, err := updateReport(user.ID, body.ID, format, choices, body.ChartKinds)
 		if err != nil {
@@ -85,6 +92,8 @@ func ReportSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	applyChartKinds(&doc, body.ChartKinds)
+	doc.Order = normalizeOrder(choices.Order)
+	applyReportExtras(&doc, choices.Title, choices.Note, choices.ShowNote)
 	saved, err := insertReport(user, format, card, choices, doc)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "отчёт не сохранился")

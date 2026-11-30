@@ -1222,11 +1222,17 @@ const docTemplate = `{
                 "area_ha": {
                     "type": "number"
                 },
+                "area_n": {
+                    "type": "integer"
+                },
                 "category": {
                     "type": "string"
                 },
                 "count": {
                     "type": "integer"
+                },
+                "cost_sum": {
+                    "type": "number"
                 },
                 "district": {
                     "type": "string"

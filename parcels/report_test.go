@@ -3,6 +3,7 @@ package parcels
 import (
 	"archive/zip"
 	"bytes"
+	"io"
 	"strings"
 	"testing"
 	"time"
@@ -56,6 +57,46 @@ func TestRenderReportWritesPdfAndDocx(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("document.xml missing")
+	}
+}
+
+func TestRenderReportFollowsBlockOrder(t *testing.T) {
+	doc := reportDocument{
+		Title: "Оценка", FormedOn: "27.11.2026", Number: "24:55:1:1",
+		Order:    []string{"charts", "passport", "header"},
+		Passport: []reportLine{{Label: "Адрес", Value: "Ленинский проспект"}},
+		Quarter:  &reportSection{Title: "Квартал", Lines: []reportLine{{Label: "Соседей", Value: "2"}}},
+		Charts:   []reportChart{{Title: "Площадь", Kind: "bar", Slices: []reportSlice{{Name: "Этот участок", Value: 2, Color: "#141414"}}}},
+	}
+	docx, err := renderDocx(doc, reportChoices{Quarter: true, Charts: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader, err := zip.NewReader(bytes.NewReader(docx), int64(len(docx)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var text string
+	for _, file := range reader.File {
+		if file.Name != "word/document.xml" {
+			continue
+		}
+		opened, err := file.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := io.ReadAll(opened)
+		_ = opened.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		text = string(raw)
+	}
+	chartsAt := strings.Index(text, "Графики квартала")
+	passportAt := strings.Index(text, "Паспорт")
+	headerAt := strings.Index(text, "Кадастровый номер")
+	if chartsAt < 0 || passportAt < 0 || headerAt < 0 || (chartsAt >= passportAt || passportAt >= headerAt) {
+		t.Fatalf("order charts %d passport %d header %d", chartsAt, passportAt, headerAt)
 	}
 }
 

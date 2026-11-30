@@ -11,36 +11,40 @@ import (
 func renderDocx(doc reportDocument, choices reportChoices) ([]byte, error) {
 	var pictures []chartPicture
 	var body strings.Builder
-	body.WriteString(docxParagraph(doc.Title, 32, true))
-	body.WriteString(docxParagraph("Кадастровый номер: "+doc.Number, 24, true))
-	body.WriteString(docxParagraph("Дата: "+doc.FormedOn, 22, false))
-	author := doc.Author
-	if author == "" {
-		author = "не указан"
-	}
-	body.WriteString(docxParagraph("Сформировал: "+author, 22, false))
-	body.WriteString(docxParagraph("Паспорт", 28, true))
-	for _, line := range doc.Passport {
-		body.WriteString(docxFact(line))
-	}
-	if choices.Score && doc.Score != nil {
-		body.WriteString(docxParagraph(doc.Score.Title, 28, true))
-		if doc.Score.Note != "" {
-			body.WriteString(docxParagraph(doc.Score.Note, 20, false))
-		}
-		for _, line := range doc.Score.Lines {
-			body.WriteString(docxFact(line))
-		}
-	}
-	if choices.Quarter && doc.Quarter != nil {
-		body.WriteString(docxParagraph(doc.Quarter.Title, 28, true))
-		if doc.Quarter.Note != "" {
-			body.WriteString(docxParagraph(doc.Quarter.Note, 20, false))
-		}
-		for _, line := range doc.Quarter.Lines {
-			body.WriteString(docxFact(line))
-		}
-		if choices.Charts {
+	eachReportBlock(doc, choices, func(id string) {
+		switch id {
+		case "header":
+			body.WriteString(docxParagraph(doc.Title, 32, true))
+			body.WriteString(docxParagraph("Кадастровый номер: "+doc.Number, 24, true))
+			body.WriteString(docxParagraph("Дата: "+doc.FormedOn, 22, false))
+			author := doc.Author
+			if author == "" {
+				author = "не указан"
+			}
+			body.WriteString(docxParagraph("Сформировал: "+author, 22, false))
+		case "passport":
+			body.WriteString(docxParagraph("Паспорт", 28, true))
+			for _, line := range doc.Passport {
+				body.WriteString(docxFact(line))
+			}
+		case "score":
+			body.WriteString(docxParagraph(doc.Score.Title, 28, true))
+			if doc.Score.Note != "" {
+				body.WriteString(docxParagraph(doc.Score.Note, 20, false))
+			}
+			for _, line := range doc.Score.Lines {
+				body.WriteString(docxFact(line))
+			}
+		case "quarter":
+			body.WriteString(docxParagraph(doc.Quarter.Title, 28, true))
+			if doc.Quarter.Note != "" {
+				body.WriteString(docxParagraph(doc.Quarter.Note, 20, false))
+			}
+			for _, line := range doc.Quarter.Lines {
+				body.WriteString(docxFact(line))
+			}
+		case "charts":
+			body.WriteString(docxParagraph("Графики квартала", 28, true))
 			for _, chart := range doc.Charts {
 				body.WriteString(docxParagraph(chart.Title, 24, true))
 				if chart.Kind == "pie" || chart.Kind == "donut" {
@@ -49,8 +53,13 @@ func renderDocx(doc reportDocument, choices reportChoices) ([]byte, error) {
 				}
 				body.WriteString(docxBarTable(&pictures, chart))
 			}
+		case "note":
+			body.WriteString(docxParagraph("Заметка", 28, true))
+			for _, line := range strings.Split(doc.Note, "\n") {
+				body.WriteString(docxParagraph(line, 22, false))
+			}
 		}
-	}
+	})
 	return zipDocx(body.String(), pictures)
 }
 

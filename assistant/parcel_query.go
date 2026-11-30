@@ -158,8 +158,8 @@ func extremeParcel(ctx context.Context, query parcelQuery) (parcelHit, bool, err
 					WHEN area_m2 > 0 THEN area_m2::float8 / 10000
 					ELSE NULL
 				END AS hectares,
-				CASE WHEN boundary IS NULL THEN NULL ELSE ST_Y(ST_Centroid(boundary))::float8 END AS lat,
-				CASE WHEN boundary IS NULL THEN NULL ELSE ST_X(ST_Centroid(boundary))::float8 END AS lng
+				CASE WHEN boundary IS NULL THEN NULL ELSE ST_Y(ST_PointOnSurface(boundary))::float8 END AS lat,
+				CASE WHEN boundary IS NULL THEN NULL ELSE ST_X(ST_PointOnSurface(boundary))::float8 END AS lng
 			FROM parcels
 			WHERE district = ?
 		)

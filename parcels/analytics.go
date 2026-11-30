@@ -13,6 +13,8 @@ type analyticsCell struct {
 	Category string  `json:"category"`
 	Count    int     `json:"count"`
 	AreaHa   float64 `json:"area_ha"`
+	AreaN    int     `json:"area_n"`
+	CostSum  float64 `json:"cost_sum"`
 }
 
 type analyticsResponse struct {
@@ -23,6 +25,7 @@ type catalogArea struct {
 	District     string
 	LandCategory string
 	Hectares     float64
+	Cost         float64
 }
 
 // Analytics returns how many saved catalogue plots and how much area they cover.
@@ -51,7 +54,8 @@ func Analytics(w http.ResponseWriter, r *http.Request) {
 				WHEN area_ha > 0 THEN area_ha::float8
 				WHEN area_m2 > 0 THEN area_m2::float8 / 10000.0
 				ELSE 0
-			END AS hectares
+			END AS hectares,
+			COALESCE(cadastral_cost::float8, 0) AS cost
 		FROM parcels
 		WHERE in_catalog = true AND district <> ''
 	`).Scan(&rows).Error
@@ -79,6 +83,10 @@ func summarize(rows []catalogArea) []analyticsCell {
 		item.Count++
 		if row.Hectares > 0 {
 			item.AreaHa += row.Hectares
+			item.AreaN++
+		}
+		if row.Cost > 0 {
+			item.CostSum += row.Cost
 		}
 		totals[key{row.District, category}] = item
 	}

@@ -18,6 +18,7 @@ type savedReport struct {
 	Quarter   bool            `json:"quarter" gorm:"column:include_quarter"`
 	Charts    bool            `json:"charts" gorm:"column:include_charts"`
 	CreatedAt time.Time       `json:"created_at"`
+	Title     string          `json:"title" gorm:"column:title"`
 	Body      json.RawMessage `json:"body,omitempty" gorm:"-"`
 }
 
@@ -86,7 +87,8 @@ func insertReport(user models.User, format string, card parcelCard, choices repo
 func listReports(userID uint) ([]savedReport, error) {
 	var rows []savedReport
 	err := db.DB.Raw(`
-		SELECT id, format, cadastral_number, include_score, include_quarter, include_charts, created_at
+		SELECT id, format, cadastral_number, include_score, include_quarter, include_charts, created_at,
+			COALESCE(body->>'title', '') AS title
 		FROM parcel_reports
 		WHERE user_id = ?
 		ORDER BY id DESC
@@ -141,6 +143,8 @@ func updateReport(userID, id uint, format string, choices reportChoices, kinds m
 		return savedReport{}, err
 	}
 	applyChartKinds(&doc, kinds)
+	doc.Order = normalizeOrder(choices.Order)
+	applyReportExtras(&doc, choices.Title, choices.Note, choices.ShowNote)
 	body, err := json.Marshal(doc)
 	if err != nil {
 		return savedReport{}, err

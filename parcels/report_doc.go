@@ -35,6 +35,9 @@ type reportDocument struct {
 	FormedOn string         `json:"formed_on"`
 	Author   string         `json:"author"`
 	Number   string         `json:"number"`
+	Order    []string       `json:"order,omitempty"`
+	Note     string         `json:"note,omitempty"`
+	ShowNote bool           `json:"show_note,omitempty"`
 	Passport []reportLine   `json:"passport"`
 	Score    *reportSection `json:"score,omitempty"`
 	Quarter  *reportSection `json:"quarter,omitempty"`
@@ -42,17 +45,87 @@ type reportDocument struct {
 }
 
 type reportChoices struct {
-	Score   bool
-	Quarter bool
-	Charts  bool
+	Score    bool
+	Quarter  bool
+	Charts   bool
+	Order    []string
+	Title    string
+	Note     string
+	ShowNote bool
+}
+
+const defaultReportTitle = "Оценка инвестиционного потенциала участка"
+
+var reportBlockIDs = []string{"header", "passport", "score", "quarter", "charts", "note"}
+
+func normalizeOrder(order []string) []string {
+	seen := map[string]bool{}
+	out := make([]string, 0, len(reportBlockIDs))
+	allowed := map[string]bool{}
+	for _, id := range reportBlockIDs {
+		allowed[id] = true
+	}
+	for _, id := range order {
+		if !allowed[id] || seen[id] {
+			continue
+		}
+		seen[id] = true
+		out = append(out, id)
+	}
+	for _, id := range reportBlockIDs {
+		if !seen[id] {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+func eachReportBlock(doc reportDocument, choices reportChoices, write func(id string)) {
+	for _, id := range normalizeOrder(doc.Order) {
+		switch id {
+		case "header", "passport":
+			write(id)
+		case "score":
+			if choices.Score && doc.Score != nil {
+				write(id)
+			}
+		case "quarter":
+			if choices.Quarter && doc.Quarter != nil {
+				write(id)
+			}
+		case "charts":
+			if choices.Charts && choices.Quarter && len(doc.Charts) > 0 {
+				write(id)
+			}
+		case "note":
+			if doc.ShowNote {
+				write(id)
+			}
+		}
+	}
+}
+
+func applyReportExtras(doc *reportDocument, title, note string, showNote bool) {
+	title = strings.TrimSpace(title)
+	if title == "" {
+		title = defaultReportTitle
+	}
+	doc.Title = title
+	doc.ShowNote = showNote
+	if showNote {
+		doc.Note = strings.TrimSpace(note)
+		return
+	}
+	doc.Note = ""
 }
 
 func composeReport(card parcelCard, district, author string, when time.Time, quarter quarterReport) reportDocument {
 	return reportDocument{
-		Title:    "Оценка инвестиционного потенциала участка",
+		Title:    defaultReportTitle,
 		FormedOn: when.Format("02.01.2006"),
 		Author:   strings.TrimSpace(author),
 		Number:   card.CadastralNumber,
+		Order:    normalizeOrder(nil),
 		Passport: passportLines(card, district),
 		Score:    scoreSection(card.Score),
 		Quarter:  quarterSection(quarter),

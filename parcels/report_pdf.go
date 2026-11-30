@@ -3,6 +3,7 @@ package parcels
 import (
 	"bytes"
 	_ "embed"
+	"strings"
 
 	"github.com/go-pdf/fpdf"
 )
@@ -17,37 +18,46 @@ func renderPDF(doc reportDocument, choices reportChoices) ([]byte, error) {
 	pdf.AddUTF8FontFromBytes("dejavu", "", reportFont)
 	pdf.AddPage()
 	pdf.SetTextColor(20, 20, 20)
-	writeLine(pdf, doc.Title, 16, 8, false)
-	writeLine(pdf, "Кадастровый номер: "+doc.Number, 12, 6, false)
-	writeLine(pdf, "Дата: "+doc.FormedOn, 11, 5, false)
-	author := doc.Author
-	if author == "" {
-		author = "не указан"
-	}
-	writeLine(pdf, "Сформировал: "+author, 11, 6, false)
-	writeHeading(pdf, "Паспорт")
-	for _, line := range doc.Passport {
-		writeFact(pdf, line)
-	}
-	if choices.Score && doc.Score != nil {
-		writeHeading(pdf, doc.Score.Title)
-		writeNote(pdf, doc.Score.Note)
-		for _, line := range doc.Score.Lines {
-			writeFact(pdf, line)
-		}
-	}
-	if choices.Quarter && doc.Quarter != nil {
-		writeHeading(pdf, doc.Quarter.Title)
-		writeNote(pdf, doc.Quarter.Note)
-		for _, line := range doc.Quarter.Lines {
-			writeFact(pdf, line)
-		}
-		if choices.Charts {
+	eachReportBlock(doc, choices, func(id string) {
+		switch id {
+		case "header":
+			writeLine(pdf, doc.Title, 16, 8, false)
+			writeLine(pdf, "Кадастровый номер: "+doc.Number, 12, 6, false)
+			writeLine(pdf, "Дата: "+doc.FormedOn, 11, 5, false)
+			author := doc.Author
+			if author == "" {
+				author = "не указан"
+			}
+			writeLine(pdf, "Сформировал: "+author, 11, 6, false)
+		case "passport":
+			writeHeading(pdf, "Паспорт")
+			for _, line := range doc.Passport {
+				writeFact(pdf, line)
+			}
+		case "score":
+			writeHeading(pdf, doc.Score.Title)
+			writeNote(pdf, doc.Score.Note)
+			for _, line := range doc.Score.Lines {
+				writeFact(pdf, line)
+			}
+		case "quarter":
+			writeHeading(pdf, doc.Quarter.Title)
+			writeNote(pdf, doc.Quarter.Note)
+			for _, line := range doc.Quarter.Lines {
+				writeFact(pdf, line)
+			}
+		case "charts":
+			writeHeading(pdf, "Графики квартала")
 			for _, chart := range doc.Charts {
 				writeChart(pdf, chart)
 			}
+		case "note":
+			writeHeading(pdf, "Заметка")
+			for _, line := range strings.Split(doc.Note, "\n") {
+				writeLine(pdf, line, 12, 6, false)
+			}
 		}
-	}
+	})
 	if pdf.Err() {
 		return nil, pdf.Error()
 	}
