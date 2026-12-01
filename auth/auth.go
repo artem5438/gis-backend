@@ -194,6 +194,32 @@ func RequireUser(w http.ResponseWriter, r *http.Request) (models.User, bool) {
 	return userFromRequest(w, r)
 }
 
+// PeekUser reads the session without answering the request.
+// A missing session returns false and no error.
+func PeekUser(r *http.Request) (models.User, bool, error) {
+	cookie, err := r.Cookie(sessionCookie)
+	if err != nil || cookie.Value == "" {
+		return models.User{}, false, nil
+	}
+	raw, err := db.Redis.Get(r.Context(), sessionKey(cookie.Value)).Result()
+	if errors.Is(err, redis.Nil) {
+		return models.User{}, false, nil
+	}
+	if err != nil {
+		return models.User{}, false, err
+	}
+	var user models.User
+	err = db.DB.Preload("Role").First(&user, raw).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		_ = db.Redis.Del(r.Context(), sessionKey(cookie.Value)).Err()
+		return models.User{}, false, nil
+	}
+	if err != nil {
+		return models.User{}, false, err
+	}
+	return user, true, nil
+}
+
 func userFromRequest(w http.ResponseWriter, r *http.Request) (models.User, bool) {
 	cookie, err := r.Cookie(sessionCookie)
 	if err != nil || cookie.Value == "" {
@@ -280,6 +306,10 @@ func SaveSource(w http.ResponseWriter, r *http.Request) {
 	var body sourceRequest
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.FromDatabase == nil {
 		writeError(w, http.StatusBadRequest, "нужно положение переключателя")
+		return
+	}
+	if user.Role == nil || user.Role.Code == "" {
+		writeError(w, http.StatusForbidden, "переключатель откроется после назначения роли")
 		return
 	}
 	if err := db.DB.Model(&user).Update("from_database", *body.FromDatabase).Error; err != nil {

@@ -171,6 +171,15 @@ func Ask(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "нужен вопрос в поле message")
 		return
 	}
+	user, signedIn, err := auth.PeekUser(r)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, "не удалось прочитать сессию")
+		return
+	}
+	if !signedIn || user.Role == nil || user.Role.Code == "" {
+		writeJSON(w, http.StatusOK, askResponse{Answer: guestReply(question, signedIn)})
+		return
+	}
 	if reply, ok := courtesyReply(question); ok {
 		writeJSON(w, http.StatusOK, askResponse{Answer: reply})
 		return
