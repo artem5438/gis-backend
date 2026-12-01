@@ -1,6 +1,7 @@
 package parcels
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"sort"
@@ -17,6 +18,18 @@ type addressHit struct {
 	Address string  `json:"address"`
 	Lat     float64 `json:"lat"`
 	Lng     float64 `json:"lng"`
+}
+
+// AddressPlot is a saved plot matched by a short address.
+type AddressPlot struct {
+	Number        string
+	Address       string
+	Lat           float64
+	Lng           float64
+	Hectares      *float64
+	CadastralCost *float64
+	LandCategory  string
+	PermittedUse  string
 }
 
 type parcelOutline struct {
@@ -135,37 +148,35 @@ func addressNeedle(words, numbers []string) string {
 	return ""
 }
 
-// AddressSearch finds saved plots by a short address, such as "Кирова 29".
-func AddressSearch(w http.ResponseWriter, r *http.Request) {
-	user, ok := auth.RequireUser(w, r)
-	if !ok {
-		return
-	}
-	if user.VerificationStatus != models.StatusVerified {
-		writeError(w, http.StatusForbidden, "кадастровая карта доступна после проверки")
-		return
-	}
-	words, numbers := addressParts(r.URL.Query().Get("q"))
+// SearchAddress finds saved plots by a short address, such as "Кирова 29".
+// The shortest address is first. At most eight plots are returned.
+func SearchAddress(ctx context.Context, query string) ([]AddressPlot, error) {
+	words, numbers := addressParts(query)
 	needle := addressNeedle(words, numbers)
-	hits := make([]addressHit, 0)
 	if needle == "" {
-		writeJSON(w, http.StatusOK, hits)
-		return
+		return []AddressPlot{}, nil
 	}
-	var rows []addressHit
-	err := db.DB.Raw(`
+	var rows []AddressPlot
+	err := db.DB.WithContext(ctx).Raw(`
 		SELECT cadastral_number AS number, address,
 			ST_Y(ST_PointOnSurface(boundary))::float8 AS lat,
-			ST_X(ST_PointOnSurface(boundary))::float8 AS lng
+			ST_X(ST_PointOnSurface(boundary))::float8 AS lng,
+			CASE
+				WHEN area_ha > 0 THEN area_ha::float8
+				WHEN area_m2 > 0 THEN area_m2::float8 / 10000
+				ELSE NULL
+			END AS hectares,
+			cadastral_cost::float8 AS cadastral_cost,
+			COALESCE(land_category, '') AS land_category,
+			COALESCE(permitted_use, '') AS permitted_use
 		FROM parcels
 		WHERE boundary IS NOT NULL AND address <> '' AND address ILIKE ?
 		LIMIT 200
 	`, likeNeedle(needle)).Scan(&rows).Error
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "не удалось найти адрес")
-		return
+		return nil, err
 	}
-	query := r.URL.Query().Get("q")
+	hits := make([]AddressPlot, 0)
 	for _, row := range rows {
 		if addressCovers(query, row.Address) {
 			hits = append(hits, row)
@@ -176,6 +187,28 @@ func AddressSearch(w http.ResponseWriter, r *http.Request) {
 	})
 	if len(hits) > 8 {
 		hits = hits[:8]
+	}
+	return hits, nil
+}
+
+// AddressSearch finds saved plots by a short address, such as "Кирова 29".
+func AddressSearch(w http.ResponseWriter, r *http.Request) {
+	user, ok := auth.RequireUser(w, r)
+	if !ok {
+		return
+	}
+	if user.VerificationStatus != models.StatusVerified {
+		writeError(w, http.StatusForbidden, "кадастровая карта доступна после проверки")
+		return
+	}
+	plots, err := SearchAddress(r.Context(), r.URL.Query().Get("q"))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "не удалось найти адрес")
+		return
+	}
+	hits := make([]addressHit, 0, len(plots))
+	for _, plot := range plots {
+		hits = append(hits, addressHit{Number: plot.Number, Address: plot.Address, Lat: plot.Lat, Lng: plot.Lng})
 	}
 	writeJSON(w, http.StatusOK, hits)
 }

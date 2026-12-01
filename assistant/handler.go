@@ -14,6 +14,7 @@ import (
 
 	"gis-backend/auth"
 	"gis-backend/models"
+	"gis-backend/parcels"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -180,6 +181,16 @@ func Ask(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadGateway, "участок по району не нашёлся")
 			return
 		}
+		writeJSON(w, http.StatusOK, askResponse{Answer: answer, Map: spot, Grades: []gradeResponse{}})
+		return
+	}
+	if query, ok := matchAddressQuestion(question); ok {
+		plots, err := parcels.SearchAddress(r.Context(), query)
+		if err != nil {
+			writeError(w, http.StatusBadGateway, "участок по адресу не нашёлся")
+			return
+		}
+		answer, spot := addressAnswer(plots)
 		writeJSON(w, http.StatusOK, askResponse{Answer: answer, Map: spot, Grades: []gradeResponse{}})
 		return
 	}

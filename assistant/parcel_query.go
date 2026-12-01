@@ -186,23 +186,29 @@ func describeParcel(kind string, row parcelHit) string {
 		compareCostAsc:  "Участок с самой низкой кадастровой стоимостью",
 	}[kind]
 	parts := []string{fmt.Sprintf("%s в районе %s — %s.", lead, row.District, row.CadastralNumber)}
-	if row.Hectares != nil && *row.Hectares > 0 {
-		parts = append(parts, "Площадь "+formatHa(*row.Hectares)+".")
+	parts = append(parts, parcelFacts(row.Hectares, row.LandCategory, row.PermittedUse, row.CadastralCost)...)
+	return strings.Join(parts, " ")
+}
+
+func parcelFacts(hectares *float64, category, use string, cost *float64) []string {
+	parts := make([]string, 0, 4)
+	if hectares != nil && *hectares > 0 {
+		parts = append(parts, "Площадь "+formatHa(*hectares)+".")
 	} else {
 		parts = append(parts, "Площадь не указана.")
 	}
-	if category := strings.TrimSpace(row.LandCategory); category != "" {
+	if category = strings.TrimSpace(category); category != "" {
 		parts = append(parts, "Категория: "+category+".")
 	}
-	if use := strings.TrimSpace(row.PermittedUse); use != "" {
+	if use = strings.TrimSpace(use); use != "" {
 		parts = append(parts, "Разрешённое использование: "+use+".")
 	}
-	if row.CadastralCost != nil && *row.CadastralCost > 0 {
-		parts = append(parts, "Кадастровая стоимость "+formatRub(*row.CadastralCost)+".")
+	if cost != nil && *cost > 0 {
+		parts = append(parts, "Кадастровая стоимость "+formatRub(*cost)+".")
 	} else {
 		parts = append(parts, "Кадастровая стоимость не указана.")
 	}
-	return strings.Join(parts, " ")
+	return parts
 }
 
 func spotOf(row parcelHit) *ParcelSpot {
