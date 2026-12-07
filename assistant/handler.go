@@ -42,9 +42,10 @@ type gradeResponse struct {
 }
 
 type sourceResponse struct {
-	ID    uint   `json:"id"`
-	Title string `json:"title"`
-	Kind  string `json:"kind"`
+	ID        uint     `json:"id"`
+	Title     string   `json:"title"`
+	Kind      string   `json:"kind"`
+	Fragments []string `json:"fragments,omitempty"`
 }
 
 type askResponse struct {
@@ -220,11 +221,13 @@ func Ask(w http.ResponseWriter, r *http.Request) {
 	}
 	numbered := make([]foundChunk, len(chunks))
 	titles := map[int]string{}
+	chunkText := map[int]string{}
 	sources := map[int]sourceResponse{}
 	for index, chunk := range chunks {
 		number := index + 1
 		numbered[index] = foundChunk{Number: number, Title: chunk.Title, Text: chunk.Text}
 		titles[number] = chunk.Title
+		chunkText[number] = chunk.Text
 		sources[number] = sourceResponse{ID: chunk.DocumentID, Title: chunk.Title, Kind: chunk.Kind}
 	}
 	result, err := client.answer(r.Context(), question, numbered)
@@ -244,10 +247,10 @@ func Ask(w http.ResponseWriter, r *http.Request) {
 	if answer == "" {
 		answer = refusal
 	}
-	writeJSON(w, http.StatusOK, askResponse{Answer: answer, Sources: sourceRefs(answer, grades, sources), Grades: grades})
+	writeJSON(w, http.StatusOK, askResponse{Answer: answer, Sources: sourceRefs(answer, grades, sources, chunkText), Grades: grades})
 }
 
-func sourceRefs(answer string, grades []gradeResponse, meta map[int]sourceResponse) []sourceResponse {
+func sourceRefs(answer string, grades []gradeResponse, meta map[int]sourceResponse, texts map[int]string) []sourceResponse {
 	if answer == "" || answer == refusal {
 		return nil
 	}
@@ -258,19 +261,38 @@ func sourceRefs(answer string, grades []gradeResponse, meta map[int]sourceRespon
 			break
 		}
 	}
-	seen := map[uint]bool{}
+	indexOf := map[uint]int{}
 	var refs []sourceResponse
 	for _, grade := range grades {
 		item, ok := meta[grade.Number]
 		keep := grade.Grade == "годится" || (useUnread && grade.Grade == "не разобрана")
-		if !ok || !keep || item.ID == 0 || strings.TrimSpace(item.Title) == "" || seen[item.ID] {
+		if !ok || !keep || item.ID == 0 || strings.TrimSpace(item.Title) == "" {
 			continue
 		}
-		seen[item.ID] = true
+		fragment := strings.TrimSpace(texts[grade.Number])
+		if at, ok := indexOf[item.ID]; ok {
+			if fragment != "" && !hasFragment(refs[at].Fragments, fragment) {
+				refs[at].Fragments = append(refs[at].Fragments, fragment)
+			}
+			continue
+		}
 		item.Title = strings.TrimSpace(item.Title)
+		if fragment != "" {
+			item.Fragments = []string{fragment}
+		}
+		indexOf[item.ID] = len(refs)
 		refs = append(refs, item)
 	}
 	return refs
+}
+
+func hasFragment(fragments []string, fragment string) bool {
+	for _, item := range fragments {
+		if item == fragment {
+			return true
+		}
+	}
+	return false
 }
 
 // File отдаёт исходный файл для просмотра. docx и xlsx с plain=1 приходят текстом.
