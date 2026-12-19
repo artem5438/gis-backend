@@ -1,7 +1,7 @@
 package db
 
 func ensureReports() error {
-	return DB.Exec(`
+	if err := DB.Exec(`
 		CREATE TABLE IF NOT EXISTS parcel_reports (
 			id bigserial PRIMARY KEY,
 			user_id bigint NOT NULL REFERENCES users(id),
@@ -13,5 +13,8 @@ func ensureReports() error {
 			body jsonb NOT NULL,
 			created_at timestamptz NOT NULL DEFAULT now()
 		)
-	`).Error
+	`).Error; err != nil {
+		return err
+	}
+	return DB.Exec(`ALTER TABLE parcel_reports ADD COLUMN IF NOT EXISTS include_water boolean NOT NULL DEFAULT false`).Error
 }

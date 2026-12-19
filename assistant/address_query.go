@@ -198,7 +198,7 @@ func addressAnswer(plots []parcels.AddressPlot) (string, *ParcelSpot) {
 		}
 		parts = append(parts, "Ещё: "+strings.Join(extra, "; ")+".")
 	}
-	return strings.Join(parts, " "), plotSpot(first)
+	return strings.Join(parts, "\n"), plotSpot(first)
 }
 
 func plotSpot(plot parcels.AddressPlot) *ParcelSpot {

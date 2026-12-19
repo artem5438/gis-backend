@@ -102,6 +102,10 @@ func Migrate() {
 		log.Printf("report schema failed: %v", err)
 		os.Exit(1)
 	}
+	if err := ensureWater(); err != nil {
+		log.Printf("water schema failed: %v", err)
+		os.Exit(1)
+	}
 	log.Print("database migrated")
 }
 

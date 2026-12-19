@@ -238,6 +238,7 @@ func Outline(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	attachScore(&card)
+	attachWater(&card)
 	writeJSON(w, http.StatusOK, parcelOutline{Parcel: card, GeoJSON: json.RawMessage(raw)})
 }
 

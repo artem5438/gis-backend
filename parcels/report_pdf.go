@@ -46,6 +46,12 @@ func renderPDF(doc reportDocument, choices reportChoices) ([]byte, error) {
 			for _, line := range doc.Quarter.Lines {
 				writeFact(pdf, line)
 			}
+		case "water":
+			writeHeading(pdf, doc.Water.Title)
+			writeNote(pdf, doc.Water.Note)
+			for _, line := range doc.Water.Lines {
+				writeFact(pdf, line)
+			}
 		case "charts":
 			writeHeading(pdf, "Графики квартала")
 			for _, chart := range doc.Charts {

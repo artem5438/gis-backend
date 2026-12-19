@@ -41,12 +41,14 @@ type reportDocument struct {
 	Passport []reportLine   `json:"passport"`
 	Score    *reportSection `json:"score,omitempty"`
 	Quarter  *reportSection `json:"quarter,omitempty"`
+	Water    *reportSection `json:"water,omitempty"`
 	Charts   []reportChart  `json:"charts,omitempty"`
 }
 
 type reportChoices struct {
 	Score    bool
 	Quarter  bool
+	Water    bool
 	Charts   bool
 	Order    []string
 	Title    string
@@ -56,7 +58,7 @@ type reportChoices struct {
 
 const defaultReportTitle = "Оценка инвестиционного потенциала участка"
 
-var reportBlockIDs = []string{"header", "passport", "score", "quarter", "charts", "note"}
+var reportBlockIDs = []string{"header", "passport", "score", "quarter", "water", "charts", "note"}
 
 func normalizeOrder(order []string) []string {
 	seen := map[string]bool{}
@@ -91,6 +93,10 @@ func eachReportBlock(doc reportDocument, choices reportChoices, write func(id st
 			}
 		case "quarter":
 			if choices.Quarter && doc.Quarter != nil {
+				write(id)
+			}
+		case "water":
+			if choices.Water && doc.Water != nil {
 				write(id)
 			}
 		case "charts":
@@ -129,6 +135,7 @@ func composeReport(card parcelCard, district, author string, when time.Time, qua
 		Passport: passportLines(card, district),
 		Score:    scoreSection(card.Score),
 		Quarter:  quarterSection(quarter),
+		Water:    waterSection(card.Water),
 		Charts:   quarterCharts(quarter),
 	}
 }
@@ -183,6 +190,40 @@ func scoreSection(score *parcelScore) *reportSection {
 			{Label: "Медиана площади", Value: ruFloat(score.MedianHa, 2) + " га", Hint: "Обычный размер таких же участков в этом районе."},
 		},
 	}
+}
+
+func waterSection(water *waterCard) *reportSection {
+	if water == nil || !water.Ready {
+		reason := "Блок воды не собрался."
+		if water != nil && strings.TrimSpace(water.Reason) != "" {
+			reason = water.Reason
+		}
+		return &reportSection{Title: "Вода", Note: reason}
+	}
+	lines := []reportLine{
+		{Label: "Район", Value: textOrEmpty(water.District)},
+		{Label: "Откуда питьевая вода", Value: textOrEmpty(water.Sources)},
+		{Label: "Очистка", Value: textOrEmpty(water.Treatment)},
+		{Label: "Кто ведёт сети", Value: textOrEmpty(water.Networks), Hint: "Длина и доля ветхих труб ниже — это сети МУП «КОС», не магистрали НТЭК."},
+		{Label: "Длина сетей в районе", Value: textOrEmpty(water.Length)},
+		{Label: "Доля ветхих труб", Value: textOrEmpty(water.Wear)},
+	}
+	if water.Itself {
+		lines = append(lines, reportLine{Label: "Этот участок", Value: "Площадка водоснабжения из кадастра."})
+	}
+	if strings.TrimSpace(water.NearestName) != "" {
+		nearest := water.NearestName
+		if water.NearestNumber != "" {
+			nearest += ", " + water.NearestNumber
+		}
+		if strings.TrimSpace(water.NearestAddress) != "" {
+			nearest += ", " + strings.TrimSpace(water.NearestAddress)
+		}
+		nearest += ". " + ruMeters(water.DistanceM) + " по прямой."
+		lines = append(lines, reportLine{Label: "Ближайшая площадка", Value: nearest, Hint: "Расстояние до середины границы участка. Это не трасса трубы."})
+	}
+	lines = append(lines, reportLine{Label: "Источник", Value: textOrEmpty(water.Citation)})
+	return &reportSection{Title: "Вода", Lines: lines}
 }
 
 func quarterSection(quarter quarterReport) *reportSection {

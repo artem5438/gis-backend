@@ -185,6 +185,15 @@ func Ask(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, askResponse{Answer: reply})
 		return
 	}
+	if query, ok := matchWaterQuestion(question); ok {
+		answer, spot, err := waterAnswer(r.Context(), query)
+		if err != nil {
+			writeError(w, http.StatusBadGateway, "сведения о воде не нашлись")
+			return
+		}
+		writeJSON(w, http.StatusOK, askResponse{Answer: answer, Map: spot, Grades: []gradeResponse{}})
+		return
+	}
 	if query, ok := matchParcelQuestion(question); ok {
 		answer, spot, err := parcelAnswer(r.Context(), query)
 		if err != nil {

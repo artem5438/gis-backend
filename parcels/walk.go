@@ -169,6 +169,9 @@ func drain() {
 	}
 	_ = db.Redis.Set(ctx, messageKey, message, 0).Err()
 	_ = db.Redis.Set(ctx, stateKey, "done", 0).Err()
+	if err := RefreshWaterSites(); err != nil {
+		log.Printf("water sites refresh: %v", err)
+	}
 	log.Printf("catalog walk finished, missed rectangles %d", misses)
 }
 

@@ -31,6 +31,9 @@ func main() {
 	db.Connect()
 	db.ConnectRedis()
 	db.Migrate()
+	if err := parcels.RefreshWaterSites(); err != nil {
+		log.Printf("water sites refresh: %v", err)
+	}
 
 	router := chi.NewRouter()
 	router.Use(middleware.RequestID)
@@ -55,10 +58,12 @@ func main() {
 	router.Post("/api/applications/{id}/decision", applications.Decide)
 	router.Get("/api/parcels", parcels.Layer)
 	router.Get("/api/analytics", parcels.Analytics)
+	router.Get("/api/analytics/water", parcels.WaterNetworks)
 	router.Post("/api/parcels/at-point", parcels.AtPoint)
 	router.Post("/api/parcels/stored", parcels.StoredAtPoint)
 	router.Get("/api/parcels/address", parcels.AddressSearch)
 	router.Get("/api/parcels/outline", parcels.Outline)
+	router.Get("/api/parcels/water", parcels.WaterLayer)
 	router.Get("/api/parcels/{id}/quarter", parcels.Quarter)
 	router.Get("/api/reports/draft", parcels.ReportDraft)
 	router.Post("/api/reports", parcels.ReportSave)

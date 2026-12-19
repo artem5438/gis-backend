@@ -16,6 +16,7 @@ type savedReport struct {
 	Number    string          `json:"number" gorm:"column:cadastral_number"`
 	Score     bool            `json:"score" gorm:"column:include_score"`
 	Quarter   bool            `json:"quarter" gorm:"column:include_quarter"`
+	Water     bool            `json:"water" gorm:"column:include_water"`
 	Charts    bool            `json:"charts" gorm:"column:include_charts"`
 	CreatedAt time.Time       `json:"created_at"`
 	Title     string          `json:"title" gorm:"column:title"`
@@ -54,6 +55,7 @@ func loadReportParcel(id uint, number string) (parcelCard, string, error) {
 		return parcelCard{}, "", err
 	}
 	attachScore(&row)
+	attachWater(&row)
 	return row, district, nil
 }
 
@@ -77,17 +79,17 @@ func insertReport(user models.User, format string, card parcelCard, choices repo
 	var row savedReport
 	err = db.DB.Raw(`
 		INSERT INTO parcel_reports (
-			user_id, format, cadastral_number, include_score, include_quarter, include_charts, body
-		) VALUES (?, ?, ?, ?, ?, ?, ?::jsonb)
-		RETURNING id, format, cadastral_number, include_score, include_quarter, include_charts, created_at
-	`, user.ID, format, card.CadastralNumber, choices.Score, choices.Quarter, choices.Charts && choices.Quarter, string(body)).Scan(&row).Error
+			user_id, format, cadastral_number, include_score, include_quarter, include_water, include_charts, body
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?::jsonb)
+		RETURNING id, format, cadastral_number, include_score, include_quarter, include_water, include_charts, created_at
+	`, user.ID, format, card.CadastralNumber, choices.Score, choices.Quarter, choices.Water, choices.Charts && choices.Quarter, string(body)).Scan(&row).Error
 	return row, err
 }
 
 func listReports(userID uint) ([]savedReport, error) {
 	var rows []savedReport
 	err := db.DB.Raw(`
-		SELECT id, format, cadastral_number, include_score, include_quarter, include_charts, created_at,
+		SELECT id, format, cadastral_number, include_score, include_quarter, include_water, include_charts, created_at,
 			COALESCE(body->>'title', '') AS title
 		FROM parcel_reports
 		WHERE user_id = ?
@@ -106,10 +108,10 @@ func reportByID(userID, id uint) (savedReport, reportDocument, error) {
 	var row savedReport
 	var raw string
 	err := db.DB.Raw(`
-		SELECT id, user_id, format, cadastral_number, include_score, include_quarter, include_charts, created_at, body::text
+		SELECT id, user_id, format, cadastral_number, include_score, include_quarter, include_water, include_charts, created_at, body::text
 		FROM parcel_reports
 		WHERE id = ?
-	`, id).Row().Scan(&row.ID, &row.UserID, &row.Format, &row.Number, &row.Score, &row.Quarter, &row.Charts, &row.CreatedAt, &raw)
+	`, id).Row().Scan(&row.ID, &row.UserID, &row.Format, &row.Number, &row.Score, &row.Quarter, &row.Water, &row.Charts, &row.CreatedAt, &raw)
 	if err != nil {
 		return savedReport{}, reportDocument{}, errParcelMissing
 	}
@@ -151,13 +153,13 @@ func updateReport(userID, id uint, format string, choices reportChoices, kinds m
 	}
 	err = db.DB.Raw(`
 		UPDATE parcel_reports
-		SET format = ?, include_score = ?, include_quarter = ?, include_charts = ?, body = ?::jsonb
+		SET format = ?, include_score = ?, include_quarter = ?, include_water = ?, include_charts = ?, body = ?::jsonb
 		WHERE id = ? AND user_id = ?
-		RETURNING id, format, cadastral_number, include_score, include_quarter, include_charts, created_at
-	`, format, choices.Score, choices.Quarter, choices.Charts, string(body), id, userID).Scan(&row).Error
+		RETURNING id, format, cadastral_number, include_score, include_quarter, include_water, include_charts, created_at
+	`, format, choices.Score, choices.Quarter, choices.Water, choices.Charts, string(body), id, userID).Scan(&row).Error
 	return row, err
 }
 
 func (row savedReport) choices() reportChoices {
-	return reportChoices{Score: row.Score, Quarter: row.Quarter, Charts: row.Charts && row.Quarter}
+	return reportChoices{Score: row.Score, Quarter: row.Quarter, Water: row.Water, Charts: row.Charts && row.Quarter}
 }

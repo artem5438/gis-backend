@@ -31,6 +31,7 @@ type parcelCard struct {
 	CadastralCost    *float64     `json:"cadastral_cost"`
 	CostIndex        *float64     `json:"cost_index"`
 	Score            *parcelScore `json:"score,omitempty" gorm:"-"`
+	Water            *waterCard   `json:"water,omitempty" gorm:"-"`
 }
 
 type lookupResponse struct {
@@ -88,6 +89,7 @@ func AtPoint(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	attachScore(&card)
+	attachWater(&card)
 	writeJSON(w, http.StatusOK, lookupResponse{Found: true, Parcel: &card})
 }
 

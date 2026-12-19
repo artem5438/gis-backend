@@ -187,7 +187,7 @@ func describeParcel(kind string, row parcelHit) string {
 	}[kind]
 	parts := []string{fmt.Sprintf("%s в районе %s — %s.", lead, row.District, row.CadastralNumber)}
 	parts = append(parts, parcelFacts(row.Hectares, row.LandCategory, row.PermittedUse, row.CadastralCost)...)
-	return strings.Join(parts, " ")
+	return strings.Join(parts, "\n")
 }
 
 func parcelFacts(hectares *float64, category, use string, cost *float64) []string {
