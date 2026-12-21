@@ -16,5 +16,8 @@ func ensureReports() error {
 	`).Error; err != nil {
 		return err
 	}
-	return DB.Exec(`ALTER TABLE parcel_reports ADD COLUMN IF NOT EXISTS include_water boolean NOT NULL DEFAULT false`).Error
+	if err := DB.Exec(`ALTER TABLE parcel_reports ADD COLUMN IF NOT EXISTS include_water boolean NOT NULL DEFAULT false`).Error; err != nil {
+		return err
+	}
+	return DB.Exec(`ALTER TABLE parcel_reports ADD COLUMN IF NOT EXISTS include_power boolean NOT NULL DEFAULT false`).Error
 }

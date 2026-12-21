@@ -194,6 +194,15 @@ func Ask(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, askResponse{Answer: answer, Map: spot, Grades: []gradeResponse{}})
 		return
 	}
+	if query, ok := matchPowerQuestion(question); ok {
+		answer, spot, err := powerAnswer(r.Context(), query)
+		if err != nil {
+			writeError(w, http.StatusBadGateway, "сведения об электричестве не нашлись")
+			return
+		}
+		writeJSON(w, http.StatusOK, askResponse{Answer: answer, Map: spot, Grades: []gradeResponse{}})
+		return
+	}
 	if query, ok := matchParcelQuestion(question); ok {
 		answer, spot, err := parcelAnswer(r.Context(), query)
 		if err != nil {

@@ -42,6 +42,7 @@ type reportDocument struct {
 	Score    *reportSection `json:"score,omitempty"`
 	Quarter  *reportSection `json:"quarter,omitempty"`
 	Water    *reportSection `json:"water,omitempty"`
+	Power    *reportSection `json:"power,omitempty"`
 	Charts   []reportChart  `json:"charts,omitempty"`
 }
 
@@ -49,6 +50,7 @@ type reportChoices struct {
 	Score    bool
 	Quarter  bool
 	Water    bool
+	Power    bool
 	Charts   bool
 	Order    []string
 	Title    string
@@ -58,7 +60,7 @@ type reportChoices struct {
 
 const defaultReportTitle = "Оценка инвестиционного потенциала участка"
 
-var reportBlockIDs = []string{"header", "passport", "score", "quarter", "water", "charts", "note"}
+var reportBlockIDs = []string{"header", "passport", "score", "quarter", "water", "power", "charts", "note"}
 
 func normalizeOrder(order []string) []string {
 	seen := map[string]bool{}
@@ -99,6 +101,10 @@ func eachReportBlock(doc reportDocument, choices reportChoices, write func(id st
 			if choices.Water && doc.Water != nil {
 				write(id)
 			}
+		case "power":
+			if choices.Power && doc.Power != nil {
+				write(id)
+			}
 		case "charts":
 			if choices.Charts && choices.Quarter && len(doc.Charts) > 0 {
 				write(id)
@@ -136,6 +142,7 @@ func composeReport(card parcelCard, district, author string, when time.Time, qua
 		Score:    scoreSection(card.Score),
 		Quarter:  quarterSection(quarter),
 		Water:    waterSection(card.Water),
+		Power:    powerSection(card.Power),
 		Charts:   quarterCharts(quarter),
 	}
 }
@@ -224,6 +231,44 @@ func waterSection(water *waterCard) *reportSection {
 	}
 	lines = append(lines, reportLine{Label: "Источник", Value: textOrEmpty(water.Citation)})
 	return &reportSection{Title: "Вода", Lines: lines}
+}
+
+func powerSection(power *powerCard) *reportSection {
+	if power == nil || !power.Ready {
+		reason := "Блок электричества не собрался."
+		if power != nil && strings.TrimSpace(power.Reason) != "" {
+			reason = power.Reason
+		}
+		return &reportSection{Title: "Электричество", Note: reason}
+	}
+	lines := []reportLine{
+		{Label: "Район", Value: textOrEmpty(power.District)},
+		{Label: "Источник электроэнергии", Value: textOrEmpty(power.Sources)},
+		{Label: "Кто поставляет", Value: textOrEmpty(power.Supply)},
+		{Label: "Кто ведёт сети жилой зоны", Value: textOrEmpty(power.Networks), Hint: "Износ ниже — это сети МУП «КОС» по городу, не магистрали НТЭК."},
+		{Label: "Износ электрических сетей", Value: textOrEmpty(power.Wear)},
+		{Label: "Станции энергосистемы", Value: textOrEmpty(power.Plants)},
+	}
+	if power.Itself {
+		name := "Площадка электроснабжения из кадастра."
+		if strings.TrimSpace(power.ItselfName) != "" {
+			name = power.ItselfName + ". Площадка электроснабжения из кадастра."
+		}
+		lines = append(lines, reportLine{Label: "Этот участок", Value: name})
+	}
+	if strings.TrimSpace(power.NearestName) != "" {
+		nearest := power.NearestName
+		if power.NearestNumber != "" {
+			nearest += ", " + power.NearestNumber
+		}
+		if strings.TrimSpace(power.NearestAddress) != "" {
+			nearest += ", " + strings.TrimSpace(power.NearestAddress)
+		}
+		nearest += ". " + ruMeters(power.DistanceM) + " по прямой."
+		lines = append(lines, reportLine{Label: "Ближайшая площадка", Value: nearest, Hint: "Расстояние до середины границы участка. Это не трасса кабеля."})
+	}
+	lines = append(lines, reportLine{Label: "Источник", Value: textOrEmpty(power.Citation)})
+	return &reportSection{Title: "Электричество", Lines: lines}
 }
 
 func quarterSection(quarter quarterReport) *reportSection {

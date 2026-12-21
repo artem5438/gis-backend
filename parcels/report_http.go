@@ -27,6 +27,7 @@ type reportSaveRequest struct {
 	Score      bool              `json:"score"`
 	Quarter    bool              `json:"quarter"`
 	Water      bool              `json:"water"`
+	Power      bool              `json:"power"`
 	Charts     bool              `json:"charts"`
 	ChartKinds map[string]string `json:"chart_kinds"`
 	Order      []string          `json:"order"`
@@ -68,7 +69,7 @@ func ReportSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	choices := reportChoices{
-		Score: body.Score, Quarter: body.Quarter, Water: body.Water, Charts: body.Charts && body.Quarter,
+		Score: body.Score, Quarter: body.Quarter, Water: body.Water, Power: body.Power, Charts: body.Charts && body.Quarter,
 		Order: body.Order, Title: body.Title, Note: body.Note, ShowNote: body.ShowNote,
 	}
 	if body.ID != 0 {

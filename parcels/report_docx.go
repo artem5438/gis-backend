@@ -51,6 +51,14 @@ func renderDocx(doc reportDocument, choices reportChoices) ([]byte, error) {
 			for _, line := range doc.Water.Lines {
 				body.WriteString(docxFact(line))
 			}
+		case "power":
+			body.WriteString(docxParagraph(doc.Power.Title, 28, true))
+			if doc.Power.Note != "" {
+				body.WriteString(docxParagraph(doc.Power.Note, 20, false))
+			}
+			for _, line := range doc.Power.Lines {
+				body.WriteString(docxFact(line))
+			}
 		case "charts":
 			body.WriteString(docxParagraph("Графики квартала", 28, true))
 			for _, chart := range doc.Charts {

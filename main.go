@@ -34,6 +34,9 @@ func main() {
 	if err := parcels.RefreshWaterSites(); err != nil {
 		log.Printf("water sites refresh: %v", err)
 	}
+	if err := parcels.RefreshPowerSites(); err != nil {
+		log.Printf("power sites refresh: %v", err)
+	}
 
 	router := chi.NewRouter()
 	router.Use(middleware.RequestID)
@@ -59,11 +62,13 @@ func main() {
 	router.Get("/api/parcels", parcels.Layer)
 	router.Get("/api/analytics", parcels.Analytics)
 	router.Get("/api/analytics/water", parcels.WaterNetworks)
+	router.Get("/api/analytics/power", parcels.PowerNetworks)
 	router.Post("/api/parcels/at-point", parcels.AtPoint)
 	router.Post("/api/parcels/stored", parcels.StoredAtPoint)
 	router.Get("/api/parcels/address", parcels.AddressSearch)
 	router.Get("/api/parcels/outline", parcels.Outline)
 	router.Get("/api/parcels/water", parcels.WaterLayer)
+	router.Get("/api/parcels/power", parcels.PowerLayer)
 	router.Get("/api/parcels/{id}/quarter", parcels.Quarter)
 	router.Get("/api/reports/draft", parcels.ReportDraft)
 	router.Post("/api/reports", parcels.ReportSave)

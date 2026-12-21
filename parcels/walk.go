@@ -172,6 +172,9 @@ func drain() {
 	if err := RefreshWaterSites(); err != nil {
 		log.Printf("water sites refresh: %v", err)
 	}
+	if err := RefreshPowerSites(); err != nil {
+		log.Printf("power sites refresh: %v", err)
+	}
 	log.Printf("catalog walk finished, missed rectangles %d", misses)
 }
 

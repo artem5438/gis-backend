@@ -53,6 +53,7 @@ func StoredAtPoint(w http.ResponseWriter, r *http.Request) {
 	}
 	attachScore(&card)
 	attachWater(&card)
+	attachPower(&card)
 	writeJSON(w, http.StatusOK, lookupResponse{Found: true, Parcel: &card})
 }
 
